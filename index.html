@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#b50918">
+<title>Türkiye Harita AI v28</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--red:#c81020;--dark:#17191f;--muted:#667085;--panel:rgba(255,255,255,0.97);--line:#e6e8ec;--green:#087f5b;--blue:#245fce;--orange:#e67700;--purple:#7136a8;--shadow:0 8px 30px rgba(0,0,0,0.12)}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;height:100vh;height:100dvh;display:flex;background:#f2f4f7;color:#17191f;overflow:hidden;position:relative}
+#map{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1}
+.gece-karo{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.floating-container{position:absolute;top:15px;left:15px;z-index:1000;width:395px;max-width:calc(100vw - 30px);max-height:calc(100dvh - 30px);display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.floating-container>*{pointer-events:auto}
+.floating-card{background:var(--panel);backdrop-filter:blur(14px);border-radius:16px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,0.6);overflow:hidden;transition:all 0.3s cubic-bezier(0.4,0,0.2,1)}
+.brand-header{background:linear-gradient(135deg,#e30a17,#96000a);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.brand-header h1{font-size:15px;margin:0;font-weight:700;letter-spacing:0.3px}
+.brand-header small{font-size:10px;opacity:0.85;display:block}
+.brand-actions{display:flex;gap:6px}
+.icon-btn{background:rgba(255,255,255,0.2);border:0;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;transition:background 0.2s}
+.icon-btn:hover{background:rgba(255,255,255,0.35)}
+#controls{padding:12px;display:flex;flex-direction:column;gap:9px;max-height:calc(100dvh - 110px);overflow-y:auto}
+body.panel-collapsed #controls{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{min-width:0;padding:9px 11px;border:1px solid #d8dce3;border-radius:10px;background:#fff;color:#17191f;font-size:13px;outline:none;transition:border-color 0.2s}
+input:focus,select:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(200,16,32,0.1)}
+input{flex:1}
+button{border:0;border-radius:10px;padding:8px 11px;background:var(--red);color:white;font-weight:700;font-size:12px;cursor:pointer;transition:transform 0.1s, opacity 0.2s}
+button:active{transform:scale(0.97)}button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#252932}button.green{background:var(--green)}button.blue{background:var(--blue)}button.orange{background:var(--orange)}button.purple{background:var(--purple)}button.light{background:#f0f1f4;color:#252932}
+.section-label{width:100%;font-size:11px;font-weight:800;color:#454b56;text-transform:uppercase;letter-spacing:0.5px;margin-top:2px}
+#sonuc{display:none;padding:10px;background:#f8f9fb;border-left:4px solid var(--red);border-radius:8px;font-size:12px;line-height:1.5;max-height:190px;overflow-y:auto}
+.info{font-size:11px;color:#667085;line-height:1.4}
+.guide-box{padding:10px;background:#fff8f0;border:1px solid #f3d5b5;border-radius:10px;font-size:12px;line-height:1.5}
+.guide-box strong{display:block;margin-bottom:4px}
+.history-chip{display:inline-block;margin:3px 4px 0 0;padding:5px 8px;border:1px solid #d8dce3;border-radius:999px;background:#fff;color:#252932;font-size:11px;cursor:pointer}
+body.dark .guide-box{background:#302820;border-color:#6c4b2e;color:#f4f4f5}
+body.dark .history-chip{background:#252932;color:#f4f4f5;border-color:#444}
+.fuel-box{background:#f8f9fb;border:1px solid var(--line);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px}
+.fuel-row{display:flex;gap:8px;align-items:center}
+.fuel-row label{font-size:11px;font-weight:650;color:#454b56;flex:1}
+.fuel-row input{flex:1;padding:7px 9px;font-size:12px}
+.route-card{flex:1;min-width:90px;padding:7px;border-radius:8px;background:#fff;border:1px solid #e5e7eb;font-size:11px;cursor:pointer;text-align:center;transition:all 0.2s}
+.route-card:hover{border-color:var(--blue)}
+.route-card.best{border-color:var(--green);background:#eaf7f1}
+.nav-box{background:#eef6ff;border:1px solid #b6d4fe;border-radius:10px;padding:9px;margin-top:6px}
+body.dark .nav-box{background:#1c2838;border-color:#2c4260;color:#e0e8f5}
+.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%) translateY(20px);background:#17191f;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;z-index:3000;opacity:0;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);pointer-events:none;box-shadow:0 10px 25px rgba(0,0,0,0.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.map-floating-actions{position:absolute;top:15px;right:15px;z-index:1000;display:flex;flex-direction:column;gap:8px}
+.map-action-btn{background:var(--panel);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.6);width:40px;height:40px;border-radius:12px;box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;transition:all 0.2s}
+.map-action-btn:hover{background:#fff;transform:scale(1.05)}
+body.dark{background:#101216;color:#f4f4f5;--panel:rgba(29,32,39,0.96);--line:#323640}
+body.dark input,body.dark select{background:#252932;color:#fff;border-color:#444}
+body.dark #sonuc,body.dark .route-card,body.dark .fuel-box{background:#252932;color:#f4f4f5;border-color:#444}
+body.dark .section-label,body.dark .info{color:#99a1af}
+@media(max-width:600px){
+  .floating-container{top:10px;left:10px;width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+  #controls{max-height:calc(100dvh - 160px)}
+}
+body.dark .sokak-karo{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+body.dark .uydu-karo{filter:brightness(.6)}
+body.dark .leaflet-container{background:#101216}
+body.dark .leaflet-bar a,body.dark .leaflet-popup-content-wrapper,body.dark .leaflet-popup-tip,body.dark .leaflet-control-attribution,body.dark .map-action-btn{background:#1d2027;color:#f4f4f5}
+#kurulum{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:12px}
+#kurulum>div,#navBar{background:var(--panel,#fff);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+#kurulum>div{width:420px;max-width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:9px}
+#navBar{position:fixed;left:10px;right:10px;bottom:24px;max-width:520px;margin:0 auto;z-index:2000;display:none}
+body.yolda #navBar{display:block}
+body.yolda .floating-container{display:none}
+#navMetin{font-size:20px;font-weight:800;line-height:1.3}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="map-floating-actions">
+  <button class="map-action-btn" onclick="haritaModuDegistir()" title="Harita Görünümü">🗺️</button>
+  <button class="map-action-btn" onclick="karanlikDegistir()" title="Karanlık Tema">🌙</button>
+  <button class="map-action-btn" onclick="surprizRota()" title="Sürpriz Rota">🎲</button>
+</div>
+<div class="floating-container">
+  <div class="floating-card">
+    <div class="brand-header">
+      <div>
+        <h1>🇹🇷 TÜRKİYE HARİTA AI</h1>
+        <small>v28</small>
+      </div>
+      <div class="brand-actions">
+        <button class="icon-btn" onclick="togglePanel()" id="panelToggleIcon">▲</button>
+      </div>
+    </div>
+    <div id="controls">
+      <div class="row">
+        <input id="baslangic" placeholder="Nereden?" list="gecmisListe" autocomplete="off">
+        <button class="light" onclick="yonDegistir()" title="Yönleri Değiştir" style="padding:8px 10px">⇄</button>
+        <input id="bitis" placeholder="Nereye?" list="gecmisListe" autocomplete="off">
+        <select id="ulasim">
+          <option value="driving">🚗 Araba</option>
+          <option value="walking">🚶 Yürüme</option>
+          <option value="cycling">🚲 Bisiklet</option>
+        </select>
+      </div>
+      <datalist id="gecmisListe"></datalist>
+      <div class="row">
+        <button id="rotaBtn" onclick="rotaBul()">🚀 Rota Bul</button>
+        <button class="purple" id="sesBtn" onclick="sesliKomut()">🎤 Sesli</button>
+        <button class="blue" onclick="konumumuBul()">📍 Konum</button>
+        <button class="orange" onclick="rotayiPaylas()">🔗 Paylaş</button>
+        <button class="secondary" onclick="temizle()">🧹 Temizle</button>
+      </div>
+      <button class="green" id="navBaslatBtn" onclick="navigasyonBaslat()" style="padding:12px;font-size:14px;flex:none">▶️ Başlat</button>
+      <div id="trafikDurum" class="guide-box" style="display:none;flex:none" role="status"></div>
+      <div id="depremDurum" class="guide-box" style="display:none;flex:none" role="status"></div>
+      <div class="fuel-box">
+        <span class="section-label">⛽ Yakıt Maliyet Ayarı</span>
+        <div class="fuel-row">
+          <label for="yakitFiyat">Litre (TL)</label>
+          <input id="yakitFiyat" type="text" inputmode="decimal" placeholder="45,5">
+          <label for="yakitTuketim">L/100km</label>
+          <input id="yakitTuketim" type="text" inputmode="decimal" placeholder="7,5">
+        </div>
+      </div>
+      <div class="row">
+        <span class="section-label">📍 Acil & Temel Kurumlar</span>
+        <button class="green" onclick="yakinBul('hospital','Hastane','🏥',this)">🏥 Hastane</button>
+        <button class="orange" onclick="yakinBul('police','Polis','👮',this)">👮 Polis</button>
+        <button class="orange" onclick="yakinBul('fire_station','İtfaiye','🚒',this)">🚒 İtfaiye</button>
+        <button class="blue" onclick="yakinBul('pharmacy','Eczane','💊',this)">💊 Eczane</button>
+      </div>
+      <div class="row">
+        <span class="section-label">🚆 Ulaşım & Duraklar</span>
+        <button class="blue" onclick="yakinBul('aeroway','Havalimanı','✈️',this)">✈️ Havalimanı</button>
+        <button class="blue" onclick="yakinBul('bus_station','Otogar/Durak','🚌',this)">🚌 Durak/Otogar</button>
+        <button class="purple" onclick="topluTasimaBilgi()">🚊 Toplu Taşıma</button>
+      </div>
+      <details class="info" style="border:1px solid var(--line);border-radius:10px;padding:8px;background:rgba(0,0,0,0.02)">
+        <summary style="cursor:pointer;font-weight:700">⚙️ Gelişmiş Ayarlar & Canlı Veri</summary>
+        <div class="row" style="margin-top:8px">
+          <select id="yenilemeSuresi" style="flex:1">
+            <option value="0">Yenileme Kapalı</option>
+            <option value="60000">1 Dakika</option>
+            <option value="600000">10 Dakika</option>
+            <option value="1200000">20 Dakika</option>
+          </select>
+          <button class="orange" onclick="trafikTahmini()">🚦 Yol Çalışması / Trafik</button>
+          <button class="purple" onclick="depremGoster()">🌍 Depremler</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="blue" onclick="ucakGoster()">✈️ Uçak Takip</button>
+          <button class="blue" onclick="gemiGoster()">🚢 Gemi Takip</button>
+        </div>
+      </details>
+      <div class="row">
+        <button class="green" onclick="favoriGit('ev')">🏠 Eve Git</button>
+        <button class="blue" onclick="favoriGit('is')">💼 İşe Git</button>
+        <button class="purple" onclick="favoriGit('okul')">🎓 Okula Git</button>
+        <button class="light" onclick="kurulumAc()">📌 Yerlerim</button>
+        <button class="light" onclick="verileriSil()">🗑️ Sıfırla</button>
+      </div>
+      <div id="sonuc" role="status" aria-live="polite"></div>
+      <div id="rehber" class="guide-box"><strong>🧭 V28 Akıllı Rehber</strong>Konum izni aktif. Rota hesaplandığında Başlat düğmesi ve adım adım navigasyon açılır.</div>
+      <div id="gecmisAlani" class="info"></div>
+    </div>
+  </div>
+</div>
+<div id="kurulum" role="dialog" aria-modal="true" aria-label="Yerlerim">
+  <div>
+    <b>📌 Sık gittiğiniz yerler</b>
+    <div class="info">Boş bırakabilirsiniz. Bu tarayıcıda saklanır; rota ararken adres ve konum harita servislerine gönderilir.</div>
+    <label for="yer_ev"><b>🏠 Ev</b></label>
+    <div class="row" style="flex-wrap:nowrap"><input id="yer_ev" placeholder="Adres yazın"><button class="blue" onclick="yerKonum('ev')">📍 Buradayım</button></div>
+    <label for="yer_is"><b>💼 İş yeri</b></label>
+    <div class="row" style="flex-wrap:nowrap"><input id="yer_is" placeholder="Adres yazın"><button class="blue" onclick="yerKonum('is')">📍 Buradayım</button></div>
+    <label for="yer_okul"><b>🎓 Okul</b></label>
+    <div class="row" style="flex-wrap:nowrap"><input id="yer_okul" placeholder="Adres yazın"><button class="blue" onclick="yerKonum('okul')">📍 Buradayım</button></div>
+    <div id="kurulumHata" class="info" role="alert"></div>
+    <div class="row"><button class="green" id="kurulumKaydet" onclick="kurulumKaydet()">Kaydet ve devam et</button><button class="light" onclick="kurulumKapat()">Şimdilik geç</button></div>
+  </div>
+</div>
+<div id="navBar" aria-live="polite">
+  <div id="navMetin"></div>
+  <div id="navKalan" class="info" style="margin:6px 0"></div>
+  <div class="row"><button class="secondary" onclick="navigasyonDurdur()">⏹️ Durdur</button><button class="blue" id="sesAcKapa" onclick="sesDegistir()"></button></div>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const sonuc = $("sonuc");
+const toastEl = $("toast");
+// file:// ile açılınca tarayıcı Referer göndermez ve OSM karoları 403 verir; o durumda Esri sokak haritası kullanılır.
+const DOSYADAN = location.protocol === "file:";
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+function sokakKatmani(ek = {}) {
+  return DOSYADAN
+    ? L.tileLayer(ESRI + "World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles © Esri", maxZoom: 19, ...ek })
+    : L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları', maxZoom: 19, referrerPolicy: "strict-origin-when-cross-origin", ...ek });
+}
+const tiles = [
+  sokakKatmani({ className: "sokak-karo" }),
+  sokakKatmani({ className: "gece-karo" }),
+  L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles © Esri", maxZoom: 19, className: "uydu-karo" })
+];
+const KATMAN_ADLARI = ["Sokak", "Gece", "Uydu"];
+let activeTile = 0, darkMode = false;
+const map = L.map("map", {layers: [tiles[0]], zoomControl: false}).setView([38.7312, 35.4787], 12);
+L.control.zoom({position: 'bottomright'}).addTo(map);
+
+const rotaLayer = L.layerGroup().addTo(map);
+const yakinLayer = L.layerGroup().addTo(map);
+const konumLayer = L.layerGroup().addTo(map);
+const trafikLayer = L.layerGroup().addTo(map);
+const depremLayer = L.layerGroup().addTo(map);
+let clickCount = 0, lastRoute = null, routeLines = [], routeOptions = [], selectedRouteIndex = 0, routeRequestId = 0, overpassKilitli = false, sonKonum = null;
+let otomatikYenilemeTimer = null, navWatchId = null, aktifAdimIndex = 0;
+const geoCache = new Map(), KOORD = /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/;
+
+new ResizeObserver(() => map.invalidateSize()).observe($("map"));
+
+function safeRead(k, f) { try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch { return f; } }
+function safeWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function parseNumberInput(v) { if (!v) return NaN; return Number(String(v).trim().replace(',', '.')); }
+
+const savedFuel = safeRead("yakitAyarlari", {});
+if (savedFuel.fiyat) $("yakitFiyat").value = savedFuel.fiyat;
+if (savedFuel.tuketim) $("yakitTuketim").value = savedFuel.tuketim;
+
+function yakitKaydet() {
+  safeWrite("yakitAyarlari", { fiyat: $("yakitFiyat").value, tuketim: $("yakitTuketim").value });
+  if (routeOptions.length > 0) maliyetGuncelle();
+}
+$("yakitFiyat").addEventListener("input", yakitKaydet);
+$("yakitTuketim").addEventListener("input", yakitKaydet);
+
+function show(m) { sonuc.style.display = "block"; sonuc.innerHTML = m; sonuc.style.flex = "none"; sonuc.scrollIntoView({ block: "nearest" }); }
+let toastTimer;
+function toast(msg, ms = 2500) {
+  toastEl.textContent = msg; toastEl.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
+}
+function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function togglePanel() {
+  const c = document.body.classList.toggle("panel-collapsed");
+  $("panelToggleIcon").textContent = c ? "▼" : "▲";
+  safeWrite("panelCollapsed", c);
+  setTimeout(() => map.invalidateSize(), 250);
+}
+function karanlikDegistir() { darkMode = document.body.classList.toggle("dark"); safeWrite("darkMode", darkMode); }
+function haritaModuDegistir() {
+  map.removeLayer(tiles[activeTile]);
+  activeTile = (activeTile + 1) % tiles.length;
+  map.addLayer(tiles[activeTile]);
+  toast(`Harita katmanı: ${KATMAN_ADLARI[activeTile]}`);
+}
+
+function yonDegistir() {
+  const b = $("baslangic").value;
+  $("baslangic").value = $("bitis").value;
+  $("bitis").value = b;
+  if ($("baslangic").value && $("bitis").value) rotaBul();
+}
+
+function temizle() {
+  routeRequestId++;
+  navigasyonDurdur();
+  rotayiSifirla();
+  yakinLayer.clearLayers();
+  canliKapat("trafik"); canliKapat("deprem");
+  $("baslangic").value = "";
+  $("bitis").value = "";
+  sonuc.style.display = "none";
+  $("rehber").innerHTML = `<strong>🧭 V28 Akıllı Rehber</strong>Ekran temizlendi. Yeni bir rota arayabilirsiniz.`;
+  toast("Harita ve kutular temizlendi");
+}
+
+window.addEventListener("load", () => {
+  const p = new URLSearchParams(location.search);
+  if (p.get("from") && p.get("to")) {
+    $("baslangic").value = p.get("from");
+    $("bitis").value = p.get("to");
+    if (["driving", "walking", "cycling"].includes(p.get("mode"))) $("ulasim").value = p.get("mode");
+    rotaBul();
+    return;
+  }
+  if (safeRead("kurulumTamam", false)) gpsAc(); else kurulumAc();
+});
+
+map.on("click", e => {
+  if (navWatchId !== null) return;
+  const c = `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+  if (clickCount === 0) { $("baslangic").value = c; clickCount = 1; show("🟢 Başlangıç seçildi. Şimdi varış noktasına dokun."); }
+  else { $("bitis").value = c; clickCount = 0; rotaBul(); }
+});
+
+async function fetchWithTimeout(url, ms = 15000) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error("Sunucu hatası: HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(id); }
+}
+
+async function adresBul(query) {
+  const q = query.trim();
+  if (KOORD.test(q)) {
+    const [lat, lon] = q.split(",").map(Number);
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) throw new Error("Geçersiz koordinat");
+    return { lat, lon, ad: "Seçilen Konum" };
+  }
+  const key = q.toLocaleLowerCase("tr");
+  if (geoCache.has(key)) return geoCache.get(key);
+  const d = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tr&limit=1&q=` + encodeURIComponent(q));
+  if (!d.length) return null;
+  const res = { lat: Number(d[0].lat), lon: Number(d[0].lon), ad: String(d[0].name || d[0].display_name).split(",")[0] };
+  geoCache.set(key, res);
+  return res;
+}
+
+function yukleniyor(d) { $("rotaBtn").disabled = d; $("rotaBtn").textContent = d ? "⏳ Aranıyor…" : "🚀 Rota Bul"; }
+function rotayiSifirla() {
+  rotaLayer.clearLayers(); routeLines.forEach(x => rotaLayer.removeLayer(x));
+  routeLines = []; routeOptions = []; selectedRouteIndex = 0; lastRoute = null;
+}
+
+function turkceManevra(step) {
+  const m = step.maneuver || {};
+  const yol = step.name ? `<b>${escapeHTML(step.name)}</b> üzerinden ` : "";
+  const yonMap = {
+    "left": "sola dönün", "right": "sağa dönün", "sharp left": "keskin sola dönün",
+    "sharp right": "keskin sağa dönün", "slight left": "hafif sola yönelin",
+    "slight right": "hafif sağa yönelin", "straight": "düz devam edin", "uturn": "U dönüşü yapın"
+  };
+  const yon = yonMap[m.modifier] || "ilerleyin";
+  if (m.type === "depart") return `${yol}yola çıkın (${yon})`;
+  if (m.type === "arrive") return `🏁 Hedefe ulaştınız`;
+  if (m.type === "roundabout" || m.type === "rotary") return `Döner kavşaktan ${m.exit ? m.exit + ". çıkıştan " : ""}çıkın`;
+  return `${yol}${yon}`;
+}
+
+async function rotaBul() {
+  const reqId = ++routeRequestId; clickCount = 0; navigasyonDurdur();
+  const bas = $("baslangic").value.trim(), bit = $("bitis").value.trim(), mode = $("ulasim").value;
+  const servis = { driving: "routed-car", walking: "routed-foot", cycling: "routed-bike" }[mode];
+  if (!bas || !bit) { toast("Nereden ve nereye olduğunu yazın"); return; }
+  rotayiSifirla(); yakinLayer.clearLayers(); show("🔍 Rota ve adım adım tarif hesaplanıyor…"); yukleniyor(true);
+  try {
+    const [p1, p2] = await Promise.all([adresBul(bas), adresBul(bit)]);
+    if (reqId !== routeRequestId) return;
+    if (!p1 || !p2) { show("❌ Konum bulunamadı. Lütfen ilçe veya açık adres yazın."); return; }
+    addHistory(bas); addHistory(bit); lastRoute = { bas, bit, mode };
+    L.marker([p1.lat, p1.lon]).addTo(rotaLayer).bindPopup("🟢 " + escapeHTML(p1.ad));
+    L.marker([p2.lat, p2.lon]).addTo(rotaLayer).bindPopup("🔴 " + escapeHTML(p2.ad));
+    const url = `https://routing.openstreetmap.de/${servis}/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`;
+    const rd = await fetchWithTimeout(url, 20000);
+    if (reqId !== routeRequestId) return;
+    if (rd.code !== "Ok" || !rd.routes?.length) { show("❌ Rota bulunamadı."); return; }
+    window.__routePoints = { p1, p2, bas, bit, mode };
+    routeOptions = rd.routes.slice(0, 3).map((r, i) => ({
+      distance: r.distance, duration: r.duration, geometry: r.geometry, steps: r.legs?.[0]?.steps || [], label: i === 0 ? "Önerilen" : `Alternatif ${i}`
+    }));
+    selectedRouteIndex = 0; renderSelectedRoute(); toast("Rota hazır");
+  } catch (e) {
+    if (reqId === routeRequestId) show("❌ Hata: " + escapeHTML(e.message));
+  } finally {
+    if (reqId === routeRequestId) yukleniyor(false);
+  }
+}
+
+function renderSelectedRoute() {
+  routeLines.forEach(x => rotaLayer.removeLayer(x)); routeLines = [];
+  const route = routeOptions[selectedRouteIndex]; if (!route) return;
+  const p1 = window.__routePoints?.p1 || { ad: $("baslangic").value };
+  const p2 = window.__routePoints?.p2 || { ad: $("bitis").value };
+  const km = route.distance / 1000, mins = Math.round(route.duration / 60);
+  const pts = route.geometry.coordinates.map(c => [c[1], c[0]]);
+  
+  routeOptions.forEach((r, i) => {
+    if (i === selectedRouteIndex) return;
+    const g = L.polyline(r.geometry.coordinates.map(c => [c[1], c[0]]), { color: "#667085", weight: 5, opacity: 0.5 }).addTo(rotaLayer);
+    g.on("click", () => rotaSec(i)); routeLines.push(g);
+  });
+  const casing = L.polyline(pts, { color: "#ffffff", weight: 9, opacity: 0.9 }).addTo(rotaLayer);
+  const line = L.polyline(pts, { color: "#c81020", weight: 5, opacity: 0.95 }).addTo(rotaLayer);
+  routeLines.push(casing, line);
+
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center">
+    <div><b>📍 ${escapeHTML(p1.ad)} → ${escapeHTML(p2.ad)}</b><br><b>Mesafe:</b> ${km.toFixed(1)} km · <b>Süre:</b> ~${mins} dk</div>
+  </div>
+  <div id="navDurumAlani"></div>
+  <hr style="border:0;border-top:1px solid #ddd"><div style="display:flex;gap:5px">`;
+  
+  routeOptions.forEach((r, i) => {
+    html += `<div class="route-card ${i === selectedRouteIndex ? "best" : ""}" onclick="rotaSec(${i})"><b>${escapeHTML(r.label)}</b><br>${(r.distance/1000).toFixed(1)} km<br>~${Math.round(r.duration/60)} dk</div>`;
+  });
+  html += `</div><div id="maliyetAlani" style="margin-top:6px"></div>`;
+
+  if (route.steps && route.steps.length > 0) {
+    html += `<div style="margin-top:8px;font-weight:700">🧭 Adım Adım Yol Tarifi (${route.steps.length} adım):</div><ol style="margin:4px 0;padding-left:18px;font-size:11px">`;
+    route.steps.forEach((s, idx) => {
+      html += `<li id="step-${idx}" style="margin-bottom:3px">${turkceManevra(s)} <span style="color:#667085">(${Math.round(s.distance || 0)} m)</span></li>`;
+    });
+    html += `</ol>`;
+  }
+
+  show(html); maliyetGuncelle();
+  $("rehber").innerHTML = `<strong>🧭 V28 Akıllı Rehber</strong> Rota hazır. Adım adım sesli/görsel takip için <b>Başlat</b> düğmesine basın.`;
+  map.fitBounds(line.getBounds(), { padding: [30, 30] });
+}
+
+let sesAcik = safeRead("sesAcik", true), ekranKilidi = null;
+function sesYazisi() { $("sesAcKapa").textContent = sesAcik ? "🔊 Ses açık" : "🔇 Ses kapalı"; }
+function sesDegistir() {
+  sesAcik = !sesAcik; safeWrite("sesAcik", sesAcik); sesYazisi();
+  if (!sesAcik) window.speechSynthesis?.cancel(); else konus("Ses açık");
+}
+function konus(metin) {
+  if (!sesAcik || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(metin.replace(/<[^>]*>/g, "").replace("🏁", ""));
+  u.lang = "tr-TR";
+  const ses = speechSynthesis.getVoices().find(v => v.lang.startsWith("tr"));
+  if (ses) u.voice = ses;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+// Konumu rota çizgisine izdüşür: along = baştan katedilen metre, off = çizgiye uzaklık
+function izdusum(pts, lat, lon, enAz = 0) {
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+  let toplam = 0, en = { off: Infinity, along: 0 };
+  for (let i = 1; i < pts.length; i++) {
+    const ax = (pts[i-1][0] - lon) * kx, ay = (pts[i-1][1] - lat) * ky;
+    const dx = (pts[i][0] - lon) * kx - ax, dy = (pts[i][1] - lat) * ky - ay;
+    const boy = Math.hypot(dx, dy);
+    const t = boy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (boy * boy))) : 0;
+    const off = Math.hypot(ax + t * dx, ay + t * dy), along = toplam + t * boy;
+    if (along >= enAz && off < en.off) en = { off, along };
+    toplam += boy;
+  }
+  en.toplam = toplam;
+  return en;
+}
+function mesafeYazi(m) { return m >= 1000 ? `${(m / 1000).toFixed(1)} kilometre` : `${Math.max(10, Math.round(m / 10) * 10)} metre`; }
+
+async function navigasyonBaslat() {
+  if (navWatchId !== null) { navigasyonDurdur(); return; }
+  if (!navigator.geolocation) { toast("Cihaz GPS takibini desteklemiyor"); return; }
+  if (!routeOptions[selectedRouteIndex]) {
+    if (!$("baslangic").value.trim() || !$("bitis").value.trim()) { toast("Önce 'Nereden' ve 'Nereye' kutularını doldurun", 4000); return; }
+    konus("Rota hazırlanıyor");
+    await rotaBul();
+    if (!routeOptions[selectedRouteIndex] || navWatchId !== null) return;
+  }
+  const r0 = routeOptions[selectedRouteIndex];
+  konus(`Yol tarifi başladı. Mesafe ${mesafeYazi(r0.distance)}, süre yaklaşık ${Math.max(1, Math.round(r0.duration / 60))} dakika.`);
+  $("navBaslatBtn").textContent = "⏹️ Durdur"; $("navBaslatBtn").className = "secondary";
+  document.body.classList.add("yolda"); sesYazisi();
+  $("navMetin").textContent = "GPS bekleniyor…"; $("navKalan").textContent = "";
+  navigator.wakeLock?.request("screen").then(k => ekranKilidi = k).catch(() => {});
+
+  let route = null, noktalar = [], soylenen = new Set(), sapma = 0, sonYenileme = 0, yeniliyor = false;
+  const izle = p => {
+    const lat = p.coords.latitude, lon = p.coords.longitude, dogruluk = p.coords.accuracy || 0;
+    sonKonum = { lat, lng: lon };
+    konumLayer.clearLayers();
+    L.circleMarker([lat, lon], { radius: 9, color: "#fff", fillColor: "#245fce", fillOpacity: 1, weight: 3 }).addTo(konumLayer);
+    map.setView([lat, lon], 17);
+    if (route !== routeOptions[selectedRouteIndex]) {
+      route = routeOptions[selectedRouteIndex];
+      if (!route) return;
+      let once = 0;
+      noktalar = route.steps.map(st => {
+        const loc = st.maneuver?.location;
+        if (loc) once = izdusum(route.geometry.coordinates, loc[1], loc[0], once).along;
+        return once;
+      });
+      soylenen = new Set(); sapma = 0;
+    }
+    const iz = izdusum(route.geometry.coordinates, lat, lon);
+    const kalan = Math.max(0, iz.toplam - iz.along);
+    if (dogruluk > 100) { $("navKalan").textContent = "GPS sinyali zayıf, konum netleşince devam edilecek."; return; }
+
+    sapma = iz.off > Math.max(50, dogruluk) ? sapma + 1 : 0;
+    if (sapma >= 3) {
+      $("navMetin").textContent = "Rotadan çıktınız";
+      if (!yeniliyor && Date.now() - sonYenileme > 15000) {
+        yeniliyor = true; sonYenileme = Date.now(); konus("Rota yeniden hesaplanıyor");
+        yenidenRota(lat, lon).finally(() => yeniliyor = false);
+      }
+      return;
+    }
+    if (kalan < 30 && iz.off < 50) { konus("Hedefinize ulaştınız"); navigasyonDurdur(true); toast("🏁 Hedefe ulaştınız", 5000); return; }
+
+    let i = noktalar.findIndex((m, n) => n > 0 && m > iz.along + 10);
+    if (i < 0) i = route.steps.length - 1;
+    const uzak = Math.max(0, noktalar[i] - iz.along);
+    const komut = route.steps[i].maneuver?.type === "arrive" ? "hedefinize ulaşacaksınız" : turkceManevra(route.steps[i]);
+    $("navMetin").innerHTML = `${mesafeYazi(uzak)} sonra ${komut}`;
+    $("navKalan").textContent = `Kalan: ${(kalan / 1000).toFixed(1)} km · ~${Math.max(1, Math.round(route.duration * kalan / (iz.toplam || 1) / 60))} dk`;
+    // Her dönüş en çok iki kez söylenir: yaklaşırken ve dönüş noktasında
+    if (uzak <= 45) {
+      if (!soylenen.has(i + "y")) { soylenen.add(i + "y"); soylenen.add(i + "u"); konus("Şimdi " + komut); }
+    } else if (uzak <= 300 && !soylenen.has(i + "u")) { soylenen.add(i + "u"); konus(`${mesafeYazi(uzak)} sonra ${komut}`); }
+  };
+  navWatchId = navigator.geolocation.watchPosition(izle, () => $("navKalan").textContent = "GPS sinyali alınamıyor", { enableHighAccuracy: true, maximumAge: 2000 });
+}
+
+// Rotadan çıkınca: yenisi gelene kadar eski rota korunur
+async function yenidenRota(lat, lon) {
+  const bilgi = window.__routePoints, istek = routeRequestId;
+  const servis = { driving: "routed-car", walking: "routed-foot", cycling: "routed-bike" }[bilgi.mode];
+  try {
+    const rd = await fetchWithTimeout(`https://routing.openstreetmap.de/${servis}/route/v1/driving/${lon},${lat};${bilgi.p2.lon},${bilgi.p2.lat}?overview=full&geometries=geojson&steps=true`, 20000);
+    if (istek !== routeRequestId || navWatchId === null || !rd.routes?.length) return;
+    const r = rd.routes[0];
+    bilgi.p1 = { lat, lon, ad: "Konumunuz" };
+    routeOptions = [{ distance: r.distance, duration: r.duration, geometry: r.geometry, steps: r.legs?.[0]?.steps || [], label: "Önerilen" }];
+    selectedRouteIndex = 0;
+    rotaLayer.clearLayers(); routeLines = [];
+    L.marker([bilgi.p2.lat, bilgi.p2.lon]).addTo(rotaLayer);
+    renderSelectedRoute();
+  } catch { toast("Yeni rota alınamadı, tekrar denenecek"); }
+}
+
+function navigasyonDurdur(vardi) {
+  if (navWatchId === null) return;
+  navigator.geolocation.clearWatch(navWatchId);
+  navWatchId = null;
+  if (vardi !== true) window.speechSynthesis?.cancel();
+  ekranKilidi?.release().catch(() => {}); ekranKilidi = null;
+  document.body.classList.remove("yolda");
+  $("navBaslatBtn").textContent = "▶️ Başlat"; $("navBaslatBtn").className = "green";
+}
+
+function maliyetGuncelle() {
+  const alan = $("maliyetAlani"); if (!alan) return;
+  const route = routeOptions[selectedRouteIndex]; if (!route) return;
+  const km = route.distance / 1000, mode = window.__routePoints?.mode;
+  if (mode === "driving") {
+    const f = parseNumberInput($("yakitFiyat").value), t = parseNumberInput($("yakitTuketim").value);
+    if (f > 0 && t > 0) {
+      const lit = km * t / 100, cost = lit * f;
+      alan.innerHTML = `⛽ Yakıt Maliyeti: <b>${cost.toFixed(2)} TL</b> (${lit.toFixed(1)} L)`;
+    } else { alan.innerHTML = `⛽ Maliyet için litre fiyatı & tüketim girin.`; }
+  } else {
+    alan.innerHTML = `🔥 Kalori Tüketimi: <b>${Math.round(km * (mode === "walking" ? 55 : 32))} kcal</b>`;
+  }
+}
+
+function rotaSec(i) { if (routeOptions[i]) { selectedRouteIndex = i; renderSelectedRoute(); } }
+
+function konumumuBul() {
+  if (!navigator.geolocation) { toast("Konum desteklenmiyor"); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    const lat = p.coords.latitude, lon = p.coords.longitude;
+    sonKonum = { lat, lng: lon }; $("baslangic").value = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    map.setView([lat, lon], 15); konumLayer.clearLayers();
+    L.marker([lat, lon]).addTo(konumLayer).bindPopup("📍 Konumunuz").openPopup();
+    toast("Konum alındı");
+  }, () => toast("Konum izni alınamadı"));
+}
+
+function sesliKomut() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("Tarayıcınız sesli komutu desteklemiyor"); return; }
+  const rec = new SR(); rec.lang = "tr-TR";
+  $("sesBtn").disabled = true; toast("Dinleniyor…");
+  rec.onresult = e => {
+    const txt = e.results?.[0]?.[0]?.transcript || "";
+    const k = txt.toLocaleLowerCase("tr").replace(/['’.]/g, "").trim();
+    const hizli = { "eve git": "ev", "eve götür": "ev", "işe git": "is", "okula git": "okul" }[k];
+    if (hizli) { favoriGit(hizli); return; }
+    // "Kayseri'den Erciyes'e" veya "Kayseri den Erciyes"
+    const m = txt.trim().match(/^(.+?)(?:['’]|\s+)(?:dan|den|tan|ten)\s+(.+?)(?:['’](?:ye|ya|e|a))?\.?$/i);
+    if (m) { $("baslangic").value = m[1].trim(); $("bitis").value = m[2].trim(); rotaBul(); }
+    else { $("bitis").value = txt.trim(); toast("Varış yeri yazıldı"); }
+  };
+  rec.onend = () => $("sesBtn").disabled = false;
+  rec.start();
+}
+
+function surprizRota() {
+  const l = [["Kayseri Meydan", "Erciyes"], ["Ankara Kızılay", "Anıtkabir"], ["İzmir Konak", "Efes"]];
+  const p = l[Math.floor(Math.random() * l.length)];
+  $("baslangic").value = p[0]; $("bitis").value = p[1]; rotaBul();
+}
+
+const FILTERS = {
+  hospital: 'nwr["amenity"="hospital"]',
+  police: 'nwr["amenity"="police"]',
+  fire_station: 'nwr["amenity"="fire_station"]',
+  pharmacy: 'nwr["amenity"="pharmacy"]',
+  aeroway: 'nwr["aeroway"="aerodrome"]',
+  bus_station: 'nwr["amenity"="bus_station"];nwr["highway"="bus_stop"]'
+};
+
+async function yakinBul(type, label, icon, btn) {
+  if (overpassKilitli) { toast("Lütfen 4 saniye bekleyin"); return; }
+  overpassKilitli = true; if (btn) btn.disabled = true;
+  setTimeout(() => { overpassKilitli = false; if (btn) btn.disabled = false; }, 4000);
+  const c = sonKonum || map.getCenter();
+  show(icon + " 5 km çevresinde " + label + " taranıyor…");
+  const q = `[out:json][timeout:15];(${FILTERS[type]}(around:5000,${c.lat},${c.lng}););out center 30;`;
+  try {
+    const r = await fetchWithTimeout("https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(q), 18000);
+    yakinLayer.clearLayers();
+    const els = (r.elements || []).map(el => ({ lat: el.lat ?? el.center?.lat, lon: el.lon ?? el.center?.lon, tags: el.tags })).filter(el => el.lat && el.lon);
+    if (!els.length) { show("❌ Yakında kayıtlı " + label + " bulunamadı."); return; }
+    els.slice(0, 30).forEach(el => {
+      L.marker([el.lat, el.lon]).addTo(yakinLayer).bindPopup(`${icon} <b>${escapeHTML(el.tags?.name || label)}</b>`);
+    });
+    show(`✅ ${Math.min(els.length, 30)} adet ${label} haritada işaretlendi.`);
+    map.fitBounds(yakinLayer.getBounds(), { padding: [30, 30], maxZoom: 15 });
+  } catch { show("❌ Harita veri sunucusu yanıt vermedi."); }
+}
+
+function topluTasimaBilgi() {
+  show("🚊 <b>Toplu Taşıma & Duraklar</b><br>Kayseri ve diğer şehirlerde durak konumları <b>Durak/Otogar</b> butonuyla gösterilir. Canlı sefer saatleri belediyelerin kapalı API'lerini gerektirdiğinden sahte saat gösterilmez.");
+}
+
+const saat = () => new Date().toLocaleTimeString("tr-TR");
+const canli = {};
+function canliKapat(ad) {
+  const c = canli[ad]; if (!c) return;
+  clearTimeout(c.timer); delete canli[ad];
+  c.layer.clearLayers(); $(c.kutu).style.display = "none";
+}
+// Aç/kapat: açıkken veri her tur bittikten 60 sn sonra yeniden alınır; rota kutusuna dokunmaz.
+function canliDegistir(ad, kutu, layer, getir) {
+  if (canli[ad]) { canliKapat(ad); toast("Canlı güncelleme kapatıldı"); return; }
+  const c = canli[ad] = { kutu, layer, timer: null };
+  const alan = $(kutu);
+  alan.style.display = "block"; alan.textContent = "Veri alınıyor…"; alan.scrollIntoView({ block: "nearest" });
+  let son = "";
+  const tur = async () => {
+    try {
+      const metin = await getir(() => canli[ad] === c);
+      if (canli[ad] !== c) return;
+      son = `${metin}<br><small>Son güncelleme: ${saat()} · dakikada bir yenilenir (kapatmak için düğmeye tekrar basın)</small>`;
+      alan.innerHTML = son;
+    } catch {
+      if (canli[ad] !== c) return;
+      alan.innerHTML = `⚠️ ${saat()} güncellemesi alınamadı, 1 dakika sonra yeniden denenecek.${son ? "<hr>" + son : ""}`;
+    }
+    c.timer = setTimeout(tur, 60000);
+  };
+  tur();
+}
+
+function trafikTahmini() {
+  canliDegistir("trafik", "trafikDurum", trafikLayer, async acik => {
+    const c = sonKonum || map.getCenter();
+    const q = `[out:json][timeout:15];(way["highway"="construction"](around:8000,${c.lat},${c.lng}););out center 20;`;
+    const r = await fetchWithTimeout("https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(q), 16000);
+    if (!acik()) return "";
+    const els = (r.elements || []).filter(e => e.center);
+    trafikLayer.clearLayers();
+    els.forEach(e => {
+      L.circleMarker([e.center.lat, e.center.lon], { radius: 7, color: "#e67700", fillOpacity: 0.8 }).addTo(trafikLayer)
+        .bindPopup(`🚧 <b>Yol Çalışması</b><br>${escapeHTML(e.tags?.name || "İnşaat/Bakım Alanı")}`);
+    });
+    return `🚦 8 km çevrede OpenStreetMap'e kayıtlı <b>${els.length}</b> yol çalışması. (Anlık trafik yoğunluğu değildir.)`;
+  });
+}
+
+function ucakGoster() { show("✈️ <b>Uçak Takip Bölümü</b><br>Canlı ADS-B radar verisi sağlayıcısı bağlı olmadığından sahte uçak ikonu gösterilmemektedir. Yakındaki havalimanları için <b>Havalimanı</b> butonunu kullanabilirsiniz."); }
+function gemiGoster() { show("🚢 <b>Gemi Takip Bölümü</b><br>Canlı AIS deniz trafiği sağlayıcısı bağlı olmadığından sahte gemi konumu gösterilmemektedir."); }
+
+function depremGoster() {
+  let ilk = true;
+  canliDegistir("deprem", "depremDurum", depremLayer, async acik => {
+    const r = await fetchWithTimeout("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", 15000);
+    if (!acik()) return "";
+    const quakes = (r.features || []).filter(f => {
+      const [lon, lat] = f.geometry.coordinates;
+      return lat >= 34 && lat <= 43 && lon >= 25 && lon <= 46;
+    });
+    depremLayer.clearLayers();
+    quakes.slice(0, 25).forEach(f => {
+      const [lon, lat, depth] = f.geometry.coordinates;
+      const mag = Number(f.properties.mag);
+      L.circleMarker([lat, lon], { radius: Math.max(5, mag * 2), color: "#e30a17", fillOpacity: 0.7 }).addTo(depremLayer)
+        .bindPopup(`<b>M ${Number.isFinite(mag) ? mag.toFixed(1) : "?"}</b><br>${escapeHTML(f.properties.place)}<br>Derinlik: ${Number(depth).toFixed(1)} km`);
+    });
+    if (ilk && quakes.length) { map.fitBounds(L.featureGroup(depremLayer.getLayers()).getBounds(), { padding: [30, 30] }); ilk = false; }
+    return quakes.length ? `🌍 USGS: son 24 saatte Türkiye çevresinde <b>${quakes.length}</b> deprem (2.5+).` : "🌍 Son 24 saatte Türkiye çevresinde 2.5+ deprem kaydı yok.";
+  });
+}
+
+const YER_ADI = { ev: "Ev", is: "İş yeri", okul: "Okul" };
+function konumAl() {
+  return new Promise((ok, hata) => navigator.geolocation
+    ? navigator.geolocation.getCurrentPosition(ok, hata, { enableHighAccuracy: true, timeout: 10000 })
+    : hata(new Error("Konum desteklenmiyor")));
+}
+function gpsAc() {
+  konumAl().then(p => {
+    const lat = p.coords.latitude, lon = p.coords.longitude;
+    sonKonum = { lat, lng: lon };
+    if (!$("baslangic").value) $("baslangic").value = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    map.setView([lat, lon], 14); konumLayer.clearLayers();
+    L.marker([lat, lon]).addTo(konumLayer).bindPopup("📍 Mevcut Konumunuz");
+  }).catch(() => toast("Konum alınamadı. Tarayıcıdan konum iznini kontrol edin.", 4000));
+}
+function kurulumAc() {
+  Object.keys(YER_ADI).forEach(k => $("yer_" + k).value = safeRead("fav_" + k, ""));
+  $("kurulumHata").textContent = ""; $("kurulum").style.display = "flex";
+}
+function kurulumKapat() {
+  const ilk = !safeRead("kurulumTamam", false);
+  $("kurulum").style.display = "none"; safeWrite("kurulumTamam", true);
+  if (ilk) gpsAc();
+}
+async function yerKonum(k) {
+  try {
+    const p = await konumAl();
+    $("yer_" + k).value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
+  } catch { $("kurulumHata").textContent = "Konum alınamadı. Adresi elle yazabilirsiniz."; }
+}
+async function kurulumKaydet() {
+  $("kurulumKaydet").disabled = true; $("kurulumHata").textContent = "Adresler kontrol ediliyor…";
+  try {
+    for (const k of Object.keys(YER_ADI)) {
+      const v = $("yer_" + k).value.trim();
+      if (!v) { localStorage.removeItem("fav_" + k); continue; }
+      if (!KOORD.test(v) && !await adresBul(v)) { $("kurulumHata").textContent = `❌ ${YER_ADI[k]} adresi bulunamadı. İlçe ve il ekleyin.`; return; }
+      safeWrite("fav_" + k, v);
+      await new Promise(r => setTimeout(r, 1100)); // adres servisi: saniyede en çok 1 istek
+    }
+    kurulumKapat(); toast("Yerler kaydedildi");
+  } catch { $("kurulumHata").textContent = "❌ Adres kontrol edilemedi. İnternet bağlantısını kontrol edin."; }
+  finally { $("kurulumKaydet").disabled = false; }
+}
+// Bulunulan yerden kayıtlı yere: gelen seçeneklerin en kısasını al ve yol tarifini başlat
+async function favoriGit(t) {
+  const v = safeRead("fav_" + t, null);
+  if (!v) { toast(`Önce ${YER_ADI[t]} adresini kaydedin`); kurulumAc(); return; }
+  navigasyonDurdur(); konus("Rota hazırlanıyor");
+  let p;
+  try { p = await konumAl(); } catch { toast("Konum alınamadı. Konum iznini açın.", 4000); return; }
+  $("baslangic").value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`;
+  $("bitis").value = v;
+  await rotaBul();
+  if (!routeOptions.length) return;
+  selectedRouteIndex = routeOptions.reduce((en, r, i) => r.distance < routeOptions[en].distance ? i : en, 0);
+  renderSelectedRoute();
+  navigasyonBaslat();
+}
+
+function rotayiPaylas() {
+  if (!lastRoute) { toast("Önce rota oluşturun"); return; }
+  const u = new URL(location.href);
+  u.searchParams.set("from", lastRoute.bas);
+  u.searchParams.set("to", lastRoute.bit);
+  u.searchParams.set("mode", $("ulasim").value);
+  if (navigator.share) navigator.share({ title: "Türkiye Harita AI v28", url: u.toString() }).catch(() => {});
+  else navigator.clipboard?.writeText(u.toString()).then(() => toast("Rota bağlantısı kopyalandı"));
+}
+
+function gecmisiGoster() {
+  const alan = $("gecmisAlani"); if (!alan) return;
+  const items = safeRead("haritaGecmis", []);
+  alan.innerHTML = "";
+  if (!items.length) return;
+  items.slice(0, 6).forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "history-chip"; b.textContent = p;
+    b.onclick = () => {
+      if (!$("baslangic").value) $("baslangic").value = p; else $("bitis").value = p;
+      if ($("baslangic").value && $("bitis").value) rotaBul();
+    };
+    alan.appendChild(b);
+  });
+}
+function addHistory(p) {
+  if (KOORD.test(p)) return;
+  let a = safeRead("haritaGecmis", []).filter(x => x !== p);
+  a.unshift(p); safeWrite("haritaGecmis", a.slice(0, 10));
+  gecmisiGoster();
+}
+
+function verileriSil() {
+  if (!confirm("Tüm kayıtlı favoriler ve geçmiş silinsin mi?")) return;
+  temizle();
+  $("yakitFiyat").value = ""; $("yakitTuketim").value = "";
+  ["fav_ev", "fav_is", "fav_okul", "kurulumTamam", "haritaGecmis", "yakitAyarlari"].forEach(k => localStorage.removeItem(k));
+  gecmisiGoster(); toast("Tüm veriler sıfırlandı");
+}
+
+$("yenilemeSuresi").addEventListener("change", e => {
+  clearInterval(otomatikYenilemeTimer);
+  const ms = Number(e.target.value);
+  if (ms > 0) {
+    otomatikYenilemeTimer = setInterval(() => {
+      if (navWatchId === null && $("baslangic").value.trim() && $("bitis").value.trim()) {
+        rotaBul();
+        toast("Rota otomatik yenilendi");
+      }
+    }, ms);
+    toast(`Otomatik yenileme: ${ms / 60000} dakika`);
+  } else {
+    toast("Otomatik yenileme kapatıldı");
+  }
+});
+
+["baslangic", "bitis"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") rotaBul(); }));
+if (safeRead("darkMode", false)) { document.body.classList.add("dark"); darkMode = true; }
+if (safeRead("panelCollapsed", false)) { document.body.classList.add("panel-collapsed"); $("panelToggleIcon").textContent = "▼"; }
+gecmisiGoster();
+</script>
+</body>
+</html>
